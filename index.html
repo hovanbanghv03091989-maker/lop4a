@@ -93,6 +93,7 @@ td.r{text-align:right}
 .xf{display:grid;gap:10px}.xf label{display:grid;gap:4px;font-size:14px;font-weight:600}.xf select,.xf input{max-width:100%}
 .xb{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btn.sm2{padding:8px 12px;min-height:40px;font-size:14px}
 .nav button{font-size:11px}
+.kp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 4px}.kp button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--pri-soft);color:var(--pri);font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation}.kp .del{background:var(--bad-soft);color:var(--bad)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-weight:600;max-width:90vw;font-size:14px}
 </style>
 </head>
@@ -210,7 +211,8 @@ const nrm=s=>String(s??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').tr
 const nrmNum=s=>String(s??'').replace(/[^\d-]/g,'');
 function qRight(q,x){if(x==null)return false;switch(q.t){case 'mc':return x===q.a;case 'tf':return x===q.a;
   case 'multi':return x.length===q.a.length&&q.a.every(i=>x.includes(i));
-  case 'fill':return /^\d+$/.test(q.a)?nrmNum(x)!==''&&nrmNum(x)===q.a:nrm(x)===nrm(q.a);
+  // học sinh được ghi cả phép tính (VD “25 + 75 + 69 = 169”): chỉ chấm phần sau dấu “=” cuối cùng
+  case 'fill':{const y=String(x).split('=').pop();return /^[\d\/]+$/.test(q.a)?String(y).replace(/[^\d\/]/g,'')!==''&&String(y).replace(/[^\d\/]/g,'')===q.a:nrm(y).replace(/[“”"]/g,'')===nrm(q.a)}
   case 'match':return q.a.every((v,i)=>+x[i]===v);case 'order':return x.join('|')===q.a.join('|')}return false}
 function qAns(q){return q.t==='mc'?q.o[q.a]:q.t==='multi'?q.a.map(i=>q.o[i]).join('; '):q.t==='tf'?(q.a?'Đúng':'Sai'):q.t==='fill'?q.a:q.t==='match'?q.l.map((x,i)=>x+' → '+q.r[q.a[i]]).join('; '):q.a.join(' ')}
 const QT={mc:'Chọn đáp án đúng',multi:'Chọn tất cả đáp án đúng',tf:'Đúng hay sai?',fill:'Điền câu trả lời',match:'Nối cho đúng',order:'Chạm lần lượt để sắp xếp'};
@@ -227,7 +229,8 @@ function vQuiz(){const b=QZ.b,n=b.qs.length;
   const q=b.qs[QZ.i],x=QZ.ans[QZ.i],done=false;QZ.cur=x;QZ.used=QZ.usedA[QZ.i]||[];let body='';
   if(q.t==='mc'||q.t==='multi')body=`<div class="opts">${q.o.map((o,i)=>{const on=q.t==='mc'?x===i:(x||[]).includes(i),cls=done?(q.t==='mc'?(i===q.a?'ok':on?'bad':''):(q.a.includes(i)?'ok':on?'bad':'')):on?'on':'';return `<button class="op ${cls}" data-op="${i}">${esc(o)}</button>`}).join('')}</div>`;
   else if(q.t==='tf')body=`<div class="opts two">${[[true,'✔️ Đúng'],[false,'✖️ Sai']].map(([v,l])=>`<button class="op ${done?(v===q.a?'ok':x===v?'bad':''):x===v?'on':''}" data-tf="${v}">${l}</button>`).join('')}</div>`;
-  else if(q.t==='fill')body=`<input class="code" style="font-size:22px;letter-spacing:.02em;text-transform:none" id="qF" value="${esc(x||'')}" ${done?'disabled':''} inputmode="${/^\d+$/.test(q.a)?'numeric':'text'}" placeholder="Nhập câu trả lời">`;
+  else if(q.t==='fill')body=`<input class="code" style="font-size:22px;letter-spacing:.02em;text-transform:none" id="qF" value="${esc(x||'')}" ${done?'disabled':''} inputmode="${/^[\d\/]+$/.test(q.a)?'decimal':'text'}" placeholder="Nhập câu trả lời" autocomplete="off">
+   <div class="kp">${['+','−','×',':','(',')','/','=','“','”'].map(k=>`<button type="button" data-kp="${k}">${k}</button>`).join('')}<button type="button" data-kp="⌫" class="del">⌫</button></div><div class="tiny muted">Con có thể ghi cả cách tính, VD: 25 + 75 + 69 = 169. Máy chấm kết quả sau dấu “=”.</div>`;
   else if(q.t==='match')body=q.l.map((l,i)=>`<div class="mrow"><b>${esc(l)}</b><select data-mt="${i}" ${done?'disabled':''}><option value="">— chọn —</option>${q.r.map((r,j)=>`<option value="${j}" ${x&&+x[i]===j&&x[i]!==''?'selected':''}>${esc(r)}</option>`).join('')}</select>${done?(+((x||[])[i])===q.a[i]?' ✅':' ❌'):''}</div>`).join('');
   else if(q.t==='order'){const sel=x||[];body=`<div class="ordr">${sel.map(w=>`<span class="pill p-pri" style="font-size:15px">${esc(w)}</span>`).join(' ')||'<span class="small muted">Chạm vào các ô bên dưới theo thứ tự</span>'}</div><div class="opts">${q.items.map((w,i)=>`<button class="op ${(QZ.used||[]).includes(i)?'used':''}" data-or="${i}" ${done?'disabled':''}>${esc(w)}</button>`).join('')}</div>${done?'':'<button class="btn sm2" data-orx="1" style="margin-top:6px">↺ Làm lại câu này</button>'}`}
   const da=QZ.ans.filter(a=>a!=null&&a!==''&&!(Array.isArray(a)&&!a.length)).length,last=QZ.i+1>=n;
@@ -309,6 +312,13 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
   if(e.target.id==='inst'&&installEvt){installEvt.prompt();installEvt=null}});
 document.addEventListener('change',e=>{const m=e.target.closest('[data-mt]');if(m&&QZ&&!QZ.done){const q=QZ.b.qs[QZ.i],c=QZ.ans[QZ.i]||Array(q.l.length).fill('');c[+m.dataset.mt]=m.value;QZ.ans[QZ.i]=c}});
 document.addEventListener('input',e=>{if(e.target.id==='qF'&&QZ&&!QZ.done)QZ.ans[QZ.i]=e.target.value});
+// hàng phím dấu phép tính dưới ô làm bài: chèn vào đúng chỗ con trỏ, giữ bàn phím điện thoại không bị đóng
+document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-kp]'))e.preventDefault()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-kp]');if(!b)return;const el=document.getElementById('qF');if(!el||el.disabled)return;
+  const k=b.dataset.kp,s=el.selectionStart??el.value.length,t=el.selectionEnd??el.value.length;
+  if(k==='⌫'){if(s===t&&s>0){el.setRangeText('',s-1,s,'end')}else el.setRangeText('',s,t,'end')}
+  else{const sp=/[+−×:=]/.test(k)?' '+k+' ':k;el.setRangeText(sp,s,t,'end')}
+  el.focus();if(QZ&&!QZ.done)QZ.ans[QZ.i]=el.value});
 document.getElementById('btnRe').onclick=()=>refresh(true);
 document.getElementById('btnOut').onclick=()=>{try{localStorage.removeItem('lop4a-ph-cur')}catch(e){}P=null;vLogin()};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!P)vLogin()});
