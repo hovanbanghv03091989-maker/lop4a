@@ -171,7 +171,7 @@ function installBox(){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),st
 async function openCode(c,fresh){const m=document.getElementById('main');if(fresh)m.querySelector('#go')&&(m.querySelector('#go').textContent='Đang mở…');
   if(!DATA){const r=await getData();DATA=r.j;if(!DATA){vLogin('Chưa tải được dữ liệu của lớp. Phụ huynh kiểm tra mạng rồi thử lại.');return}if(r.off)toast('Đang xem dữ liệu đã lưu (không có mạng)')}
   const p=await decrypt(c);if(!p){vLogin('Mã không đúng hoặc chưa được thầy cập nhật. Phụ huynh kiểm tra lại mã.');return}
-  P=p;CODE=c;const i=saved.findIndex(k=>k.code===c);const rec={code:c,name:p.name,ava:p.ava};if(i>=0)saved[i]=rec;else saved.push(rec);store();try{localStorage.setItem('lop4a-ph-cur',c)}catch(e){}
+  P=p;CODE=c;setTimeout(kqFlush,800);const i=saved.findIndex(k=>k.code===c);const rec={code:c,name:p.name,ava:p.ava};if(i>=0)saved[i]=rec;else saved.push(rec);store();try{localStorage.setItem('lop4a-ph-cur',c)}catch(e){}
   TAB='tong';render();if(!fresh)refresh()}
 
 /* ---------- các trang ---------- */
@@ -206,7 +206,17 @@ async function sendMsg(kind,txt){const ph=String(P.tphone||'').replace(/[^\d+]/g
 let QZ=null;
 const kqAll=()=>{try{return JSON.parse(localStorage.getItem('lop4a-kq')||'{}')}catch(e){return {}}};
 const kqOf=id=>(kqAll()[CODE]||{})[id];
-function kqSave(id,r){const A=kqAll();(A[CODE]=A[CODE]||{})[id]=r;try{localStorage.setItem('lop4a-kq',JSON.stringify(A))}catch(e){}}
+function kqSave(id,r){const A=kqAll();(A[CODE]=A[CODE]||{})[id]=r;try{localStorage.setItem('lop4a-kq',JSON.stringify(A))}catch(e){}kqFlush()}
+/* tự gửi kết quả về app của thầy (qua Google Trang tính của thầy): gửi ngay khi nộp bài,
+   bài nào chưa gửi được (mất mạng, làm trước khi có tính năng này) thì gửi bù mỗi lần mở app */
+async function whoOf(code){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('lop4a-kq:'+code)));return [...h.slice(0,8)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let kqBusy=false;
+async function kqFlush(){const url=DATA&&DATA.kqUrl;if(!url||kqBusy||!navigator.onLine)return;kqBusy=true;
+  try{const A=kqAll();let n=0;for(const code in A){const nm=(saved.find(k=>k.code===code)||{}).name||(code===CODE&&P?P.name:'');const who=await whoOf(code);
+    for(const id in A[code]){const r=A[code][id];if(r.sent)continue;
+      try{await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:'lop4a',id,who,name:String(nm).normalize('NFC'),s:r.s,n:r.n,at:r.at})});r.sent=1;n++}catch(e){}}}
+    try{localStorage.setItem('lop4a-kq',JSON.stringify(A))}catch(e){}if(n&&QZ&&QZ.done)render(true)}finally{kqBusy=false}}
+addEventListener('online',kqFlush);
 const btList=()=>((DATA&&DATA.bt)||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)||a.mon.localeCompare(b.mon));
 const ltTodo=()=>btList().filter(b=>b.d<=todayS()&&!kqOf(b.id)).length;
 const nrm=s=>String(s??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
@@ -227,13 +237,13 @@ const frac=s=>esc(s).replace(/(\d+)\/(\d+)/g,'<span class="fr"><span>$1</span><s
 function qAns(q){return q.t==='mc'?q.o[q.a]:q.t==='multi'?q.a.map(i=>q.o[i]).join('; '):q.t==='tf'?(q.a?'Đúng':'Sai'):q.t==='fill'?q.a:q.t==='match'?q.l.map((x,i)=>x+' → '+q.r[q.a[i]]).join('; '):q.a.join(' ')}
 const QT={mc:'Chọn đáp án đúng',multi:'Chọn tất cả đáp án đúng',tf:'Đúng hay sai?',fill:'Điền câu trả lời',match:'Nối cho đúng',order:'Chạm lần lượt để sắp xếp'};
 function vLt(){if(QZ)return vQuiz();const L=btList(),t=todayS();
-  return card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, máy tự chấm điểm; phụ huynh bấm “Gửi kết quả cho thầy”.</div>
+  return card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, bấm “Nộp bài”: máy tự chấm điểm và tự gửi kết quả về cho thầy.</div>
    ${L.length?L.map(b=>{const k=kqOf(b.id),soon=b.d>t;return `<div class="entry"><span style="flex:1"><b>${b.loai==='tuan'?'🗓️ ':'📝 '}${esc(b.title)}</b><br><span class="tiny muted">${b.qs.length} câu${soon?' · làm từ '+fdw(b.d):''}</span></span>${k?`<span class="pill p-star">${(k.s/k.n*10).toFixed(1).replace('.0','')} điểm</span>`:''}<button class="btn sm2 ${k?'':'pri'}" data-qz="${b.id}">${k?'Làm lại':'Làm bài'}</button></div>`}).join(''):'<div class="small muted">Thầy chưa ra bài luyện tập.</div>'}`)}
 // làm bài: chưa nộp thì không báo đúng/sai, không hiện đáp án; nộp xong mới chấm và cho xem lại
 function vQuiz(){const b=QZ.b,n=b.qs.length;
   if(QZ.done){const s=QZ.ok.filter(Boolean).length,d=(s/n*10).toFixed(1).replace('.0',''),msg=`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${n}`,ph=P.tphone;
     return card('🎉 Kết quả',`<div style="text-align:center"><div style="font-size:56px">${s===n?'🏆':s/n>=.8?'🌟':s/n>=.5?'👍':'💪'}</div><div style="font-size:40px;font-weight:800;color:var(--star)">${d} điểm</div><div class="small">Đúng ${s}/${n} câu · ${esc(b.title)}</div><div class="small" style="margin-top:6px">${s===n?'Tuyệt vời! Con làm đúng hết.':s/n>=.8?'Giỏi lắm! Con cố gắng thêm chút nữa nhé.':s/n>=.5?'Khá tốt! Con xem lại các câu sai nhé.':'Con đọc lại bài và làm lại nhé, cố lên!'}</div></div>
-     <div class="xb" style="margin-top:12px">${ph?`<button class="btn pri" data-kq="sms">📤 Gửi kết quả cho thầy</button><button class="btn" data-kq="zalo">💬 Gửi qua Zalo</button>`:''}<button class="btn" data-kq="chep">📋 Chép kết quả</button></div><div class="tiny muted" style="margin-top:6px">Tin nhắn: ${esc(msg)}</div>
+     ${DATA&&DATA.kqUrl?`<div class="banner info" style="margin-top:12px">${(kqOf(b.id)||{}).sent?'✅ Kết quả đã tự động gửi về cho thầy.':'📤 Đang gửi kết quả về cho thầy… (mất mạng thì app tự gửi lại khi có mạng)'}</div>`:`<div class="xb" style="margin-top:12px">${ph?`<button class="btn pri" data-kq="sms">📤 Gửi kết quả cho thầy</button><button class="btn" data-kq="zalo">💬 Gửi qua Zalo</button>`:''}<button class="btn" data-kq="chep">📋 Chép kết quả</button></div><div class="tiny muted" style="margin-top:6px">Tin nhắn: ${esc(msg)}</div>`}
      <div class="small b" style="margin-top:12px">Xem lại bài</div>${b.qs.map((q,i)=>`<div class="entry"><span>${QZ.ok[i]?'✅':'❌'}</span><span style="flex:1"><b>Câu ${i+1}.</b> ${frac(q.q)}<br><span class="tiny" style="color:var(--ok)">Đáp án: ${frac(qAns(q))}</span></span></div>`).join('')}
      <div class="xb" style="margin-top:10px"><button class="btn" data-qzx="1">‹ Về danh sách bài</button></div>`)}
   const q=b.qs[QZ.i],x=QZ.ans[QZ.i],done=false;QZ.cur=x;QZ.used=QZ.usedA[QZ.i]||[];let body='';
