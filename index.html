@@ -85,6 +85,14 @@ td.r{text-align:right}
 .banner.bday{background:linear-gradient(120deg,#FCE7F3,#FCF1D8);color:#8A3B12;font-size:15.5px}
 @media (prefers-color-scheme:dark){.banner.bday{background:linear-gradient(120deg,#3A1D2E,#3A2D10);color:#FBD38D}}
 .row2{display:flex;gap:12px;align-items:center}
+.opts{display:grid;gap:8px}.opts.two{grid-template-columns:1fr 1fr}
+.op{border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;font-size:16px;font-weight:600;text-align:left;cursor:pointer;min-height:48px}
+.op.on{border-color:var(--pri);background:var(--pri-soft)}.op.ok{border-color:var(--ok);background:var(--ok-soft)}.op.bad{border-color:var(--bad);background:var(--bad-soft)}.op.used{opacity:.35}
+.mrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}.mrow select,.xf select,.xf input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);max-width:60%}
+.ordr{min-height:44px;padding:8px;border:2px dashed var(--line);border-radius:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.xf{display:grid;gap:10px}.xf label{display:grid;gap:4px;font-size:14px;font-weight:600}.xf select,.xf input{max-width:100%}
+.xb{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btn.sm2{padding:8px 12px;min-height:40px;font-size:14px}
+.nav button{font-size:11px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-weight:600;max-width:90vw;font-size:14px}
 </style>
 </head>
@@ -96,6 +104,7 @@ td.r{text-align:right}
  <button data-go="khen"><i>⭐</i>Khen – nhắc</button>
  <button data-go="cc"><i>📅</i>Chuyên cần</button>
  <button data-go="hoc"><i>📘</i>Học tập</button>
+ <button data-go="lt"><i>✏️</i>Luyện tập</button>
  <button data-go="tb"><i>📢</i>Thông báo</button>
 </div></nav>
 <div id="toast" hidden></div>
@@ -169,7 +178,60 @@ function render(keep){document.getElementById('top').hidden=false;document.getEl
   document.getElementById('hSub').textContent=`Lớp ${P.cls} · GVCN ${P.teacher} · cập nhật ${new Date(P.gen).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}`;
   document.querySelectorAll('.nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===TAB));
   document.querySelectorAll('.nav [data-go="tb"]').forEach(b=>b.dataset.n=(P.todo||[]).length||'');
-  document.getElementById('main').innerHTML=({tong:vTong,khen:vKhen,cc:vCC,hoc:vHoc,tb:vTB}[TAB])();if(!keep)window.scrollTo(0,0)}
+  document.querySelectorAll('.nav [data-go="lt"]').forEach(b=>b.dataset.n=ltTodo()||'');
+  document.getElementById('main').innerHTML=({tong:vTong,khen:vKhen,cc:vCC,hoc:vHoc,tb:vTB,lt:vLt}[TAB])();if(!keep)window.scrollTo(0,0)}
+/* ---------- biểu đồ cột (giống app của thầy) ---------- */
+function barSvg(data,col){if(!data.length)return '<div class="small muted">Chưa có số liệu.</div>';const W=Math.max(280,data.length*34),H=130,mx=Math.max(1,...data.map(d=>d.v)),mn=Math.min(0,...data.map(d=>d.v)),bw=W/data.length,y0=H-22-(-mn)/(mx-mn||1)*(H-40);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img"><line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${data.map((d,i)=>{const h=Math.abs(d.v)/(mx-mn||1)*(H-40),x=i*bw+bw*.18,y=d.v>=0?y0-h:y0;return `<rect x="${x}" y="${y}" width="${bw*.64}" height="${Math.max(1,h)}" rx="3" fill="${d.v<0?'var(--bad)':col||'var(--star)'}"/><text x="${x+bw*.32}" y="${d.v>=0?y-3:y+h+11}" font-size="10" text-anchor="middle" fill="var(--ink)">${d.v}</text><text x="${x+bw*.32}" y="${H-6}" font-size="9.5" text-anchor="middle" fill="var(--muted)">${esc(d.l)}</text>`}).join('')}</svg>`}
+/* ---------- ngày mai con học, bài tập về nhà ---------- */
+function vNgayMai(){const T=P.tomorrow,H=P.hw||[];if(!T&&!H.length)return '';
+  return card(`📚 ${T?`${fdw(T.d)} con học`:'Bài tập về nhà'}`,`${T&&T.tkb.length?`<div class="small" style="line-height:1.75">${T.tkb.map(x=>`• ${esc(x)}`).join('<br>')}</div>`:''}
+   ${H.length?`<div class="small b" style="margin-top:10px">📝 Bài tập về nhà, việc cần chuẩn bị</div>${H.map(x=>`<div class="entry"><span class="d">Hạn ${fds(x.due)}</span><span style="flex:1"><b>${esc(x.mon)}:</b> ${esc(x.t)}</span></div>`).join('')}`:''}`)}
+/* ---------- xin phép nghỉ, nhắn thầy ---------- */
+const smsHref=(ph,txt)=>`sms:${ph}?&body=${encodeURIComponent(txt)}`;
+function vXin(){const ph=String(P.tphone||'').replace(/[^\d+]/g,''),t=todayS(),nm=String(P.name).normalize('NFC');
+  return card('✉️ Xin phép nghỉ / nhắn thầy',`<div class="small muted" style="margin-bottom:8px">Chọn ngày và lí do, app soạn sẵn tin nhắn gửi thầy chủ nhiệm.</div>
+   <div class="xf"><label>Ngày nghỉ<input type="date" id="xD" value="${t}"></label><label>Lí do<select id="xL">${['Con bị ốm','Gia đình có việc','Đi khám bệnh','Thời tiết xấu, đường khó đi','Lí do khác'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Lời nhắn thêm (nếu có)<input type="text" id="xG" placeholder="VD: Con sốt, xin nghỉ 2 ngày"></label></div>
+   <div class="xb">${ph?`<button class="btn pri" data-xin="sms">📱 Gửi tin nhắn</button><button class="btn" data-xin="zalo">💬 Gửi qua Zalo</button>`:'<div class="small muted">Thầy chưa cập nhật số điện thoại. Phụ huynh bấm “Chép tin nhắn” rồi gửi Zalo cho thầy.</div>'}<button class="btn" data-xin="chep">📋 Chép tin nhắn</button></div>`)}
+function xinText(){const d=document.getElementById('xD').value,l=document.getElementById('xL').value,g=document.getElementById('xG').value.trim();
+  return `Kính gửi thầy ${P.teacher}, phụ huynh em ${String(P.name).normalize('NFC')} (lớp ${P.cls}) xin phép cho con nghỉ học ngày ${d?fds(d)+'/'+d.slice(0,4):''}. Lí do: ${l}.${g?' '+g+(/[.!?]$/.test(g)?'':'.'):''} Xin cảm ơn thầy.`}
+async function sendMsg(kind,txt){const ph=String(P.tphone||'').replace(/[^\d+]/g,'');
+  if(kind==='sms'){location.href=smsHref(ph,txt);return}
+  try{await navigator.clipboard.writeText(txt);toast('Đã chép tin nhắn, dán vào Zalo gửi thầy')}catch(e){prompt('Chép tin nhắn này:',txt)}
+  if(kind==='zalo'&&ph)setTimeout(()=>location.href='https://zalo.me/'+ph.replace(/^\+?84/,'0'),600)}
+/* ---------- luyện tập: làm bài trắc nghiệm, tự chấm điểm ---------- */
+let QZ=null;
+const kqAll=()=>{try{return JSON.parse(localStorage.getItem('lop4a-kq')||'{}')}catch(e){return {}}};
+const kqOf=id=>(kqAll()[CODE]||{})[id];
+function kqSave(id,r){const A=kqAll();(A[CODE]=A[CODE]||{})[id]=r;try{localStorage.setItem('lop4a-kq',JSON.stringify(A))}catch(e){}}
+const btList=()=>((DATA&&DATA.bt)||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)||a.mon.localeCompare(b.mon));
+const ltTodo=()=>btList().filter(b=>b.d<=todayS()&&!kqOf(b.id)).length;
+const nrm=s=>String(s??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
+const nrmNum=s=>String(s??'').replace(/[^\d-]/g,'');
+function qRight(q,x){if(x==null)return false;switch(q.t){case 'mc':return x===q.a;case 'tf':return x===q.a;
+  case 'multi':return x.length===q.a.length&&q.a.every(i=>x.includes(i));
+  case 'fill':return /^\d+$/.test(q.a)?nrmNum(x)!==''&&nrmNum(x)===q.a:nrm(x)===nrm(q.a);
+  case 'match':return q.a.every((v,i)=>+x[i]===v);case 'order':return x.join('|')===q.a.join('|')}return false}
+function qAns(q){return q.t==='mc'?q.o[q.a]:q.t==='multi'?q.a.map(i=>q.o[i]).join('; '):q.t==='tf'?(q.a?'Đúng':'Sai'):q.t==='fill'?q.a:q.t==='match'?q.l.map((x,i)=>x+' → '+q.r[q.a[i]]).join('; '):q.a.join(' ')}
+const QT={mc:'Chọn đáp án đúng',multi:'Chọn tất cả đáp án đúng',tf:'Đúng hay sai?',fill:'Điền câu trả lời',match:'Nối cho đúng',order:'Chạm lần lượt để sắp xếp'};
+function vLt(){if(QZ)return vQuiz();const L=btList(),t=todayS();
+  return card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, máy tự chấm điểm; phụ huynh bấm “Gửi kết quả cho thầy”.</div>
+   ${L.length?L.map(b=>{const k=kqOf(b.id),soon=b.d>t;return `<div class="entry"><span style="flex:1"><b>${b.loai==='tuan'?'🗓️ ':'📝 '}${esc(b.title)}</b><br><span class="tiny muted">${b.qs.length} câu${soon?' · làm từ '+fdw(b.d):''}</span></span>${k?`<span class="pill p-star">${(k.s/k.n*10).toFixed(1).replace('.0','')} điểm</span>`:''}<button class="btn sm2 ${k?'':'pri'}" data-qz="${b.id}">${k?'Làm lại':'Làm bài'}</button></div>`}).join(''):'<div class="small muted">Thầy chưa ra bài luyện tập.</div>'}`)}
+function vQuiz(){const b=QZ.b,n=b.qs.length;
+  if(QZ.i>=n){const s=QZ.ok.filter(Boolean).length,d=(s/n*10).toFixed(1).replace('.0',''),msg=`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${n}`,ph=P.tphone;
+    return card('🎉 Kết quả',`<div style="text-align:center"><div style="font-size:56px">${s===n?'🏆':s/n>=.8?'🌟':s/n>=.5?'👍':'💪'}</div><div style="font-size:40px;font-weight:800;color:var(--star)">${d} điểm</div><div class="small">Đúng ${s}/${n} câu · ${esc(b.title)}</div><div class="small" style="margin-top:6px">${s===n?'Tuyệt vời! Con làm đúng hết.':s/n>=.8?'Giỏi lắm! Con cố gắng thêm chút nữa nhé.':s/n>=.5?'Khá tốt! Con xem lại các câu sai nhé.':'Con đọc lại bài và làm lại nhé, cố lên!'}</div></div>
+     <div class="xb" style="margin-top:12px">${ph?`<button class="btn pri" data-kq="sms">📤 Gửi kết quả cho thầy</button><button class="btn" data-kq="zalo">💬 Gửi qua Zalo</button>`:''}<button class="btn" data-kq="chep">📋 Chép kết quả</button></div><div class="tiny muted" style="margin-top:6px">Tin nhắn: ${esc(msg)}</div>
+     <div class="small b" style="margin-top:12px">Xem lại bài</div>${b.qs.map((q,i)=>`<div class="entry"><span>${QZ.ok[i]?'✅':'❌'}</span><span style="flex:1"><b>Câu ${i+1}.</b> ${esc(q.q)}<br><span class="tiny" style="color:var(--ok)">Đáp án: ${esc(qAns(q))}</span></span></div>`).join('')}
+     <div class="xb" style="margin-top:10px"><button class="btn" data-qzx="1">‹ Về danh sách bài</button></div>`)}
+  const q=b.qs[QZ.i],x=QZ.cur,done=QZ.chk;let body='';
+  if(q.t==='mc'||q.t==='multi')body=`<div class="opts">${q.o.map((o,i)=>{const on=q.t==='mc'?x===i:(x||[]).includes(i),cls=done?(q.t==='mc'?(i===q.a?'ok':on?'bad':''):(q.a.includes(i)?'ok':on?'bad':'')):on?'on':'';return `<button class="op ${cls}" data-op="${i}">${esc(o)}</button>`}).join('')}</div>`;
+  else if(q.t==='tf')body=`<div class="opts two">${[[true,'✔️ Đúng'],[false,'✖️ Sai']].map(([v,l])=>`<button class="op ${done?(v===q.a?'ok':x===v?'bad':''):x===v?'on':''}" data-tf="${v}">${l}</button>`).join('')}</div>`;
+  else if(q.t==='fill')body=`<input class="code" style="font-size:22px;letter-spacing:.02em;text-transform:none" id="qF" value="${esc(x||'')}" ${done?'disabled':''} inputmode="${/^\d+$/.test(q.a)?'numeric':'text'}" placeholder="Nhập câu trả lời">`;
+  else if(q.t==='match')body=q.l.map((l,i)=>`<div class="mrow"><b>${esc(l)}</b><select data-mt="${i}" ${done?'disabled':''}><option value="">— chọn —</option>${q.r.map((r,j)=>`<option value="${j}" ${x&&+x[i]===j&&x[i]!==''?'selected':''}>${esc(r)}</option>`).join('')}</select>${done?(+((x||[])[i])===q.a[i]?' ✅':' ❌'):''}</div>`).join('');
+  else if(q.t==='order'){const sel=x||[];body=`<div class="ordr">${sel.map(w=>`<span class="pill p-pri" style="font-size:15px">${esc(w)}</span>`).join(' ')||'<span class="small muted">Chạm vào các ô bên dưới theo thứ tự</span>'}</div><div class="opts">${q.items.map((w,i)=>`<button class="op ${(QZ.used||[]).includes(i)?'used':''}" data-or="${i}" ${done?'disabled':''}>${esc(w)}</button>`).join('')}</div>${done?'':'<button class="btn sm2" data-orx="1" style="margin-top:6px">↺ Làm lại câu này</button>'}`}
+  return card(`✏️ Câu ${QZ.i+1}/${n}`,`<div class="bar" style="margin:0 0 10px"><i style="width:${QZ.i/n*100}%"></i></div><div class="tiny muted">${QT[q.t]}</div><div style="font-size:18px;font-weight:700;margin:4px 0 12px">${esc(q.q)}</div>${body}
+   ${done?`<div class="banner ${QZ.ok[QZ.i]?'info':'warn'}" style="margin-top:12px">${QZ.ok[QZ.i]?'✅ Đúng rồi! Giỏi quá!':'❌ Chưa đúng. Đáp án: <b>'+esc(qAns(q))+'</b>'}</div><button class="btn pri block" data-qnext="1">${QZ.i+1<n?'Câu tiếp ▶':'Xem điểm 🎉'}</button>`:`<button class="btn pri block" data-qchk="1" style="margin-top:12px">Trả lời</button>`}
+   <div class="xb" style="margin-top:8px"><button class="btn sm2" data-qzx="1">‹ Thoát</button></div>`,esc(QZ.b.title))}
 const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const isBday=()=>P.dob&&P.dob.slice(5)===todayS().slice(5);
 // cùng bảng cảm xúc với app của thầy
@@ -187,7 +249,8 @@ function vHomNay(){const T=P.today;if(!T||T.d!==todayS())return '';
 function vTodo(){const L=P.todo||[];return L.length?`<div class="banner warn">📋 <b>Con còn thiếu:</b><br>${L.map(x=>`• ${esc(x.t)}${x.due?` <b>(hạn ${fds(x.due)})</b>`:''}`).join('<br>')}<div class="tiny" style="margin-top:4px">Phụ huynh nhớ gửi cho thầy giúp con nhé.</div></div>`:''}
 function vTong(){const w=P.week,m=P.month,h=P.hk;const N=P.notices[0];const L=P.log.slice(0,5);const nt=P.notes[0];
   return (isBday()?`<div class="banner bday">🎂 <b>Chúc mừng sinh nhật ${esc(String(P.name).split(' ').slice(-1)[0])}!</b> Cả lớp ${esc(P.cls)} chúc con luôn vui khoẻ, chăm ngoan 🎈</div>`:'')+
-  vTodo()+(N?`<div class="banner info">📢 <b>${fds(N.d)}:</b> ${esc(N.t)}</div>`:'')+vHomNay()+
+  vTodo()+(N?`<div class="banner info">📢 <b>${fds(N.d)}:</b> ${esc(N.t)}</div>`:'')+vHomNay()+vNgayMai()+
+  (ltTodo()?`<div class="banner info" data-go="lt" style="cursor:pointer">✏️ Con có <b>${ltTodo()}</b> bài luyện tập chưa làm. Bấm vào đây để làm bài.</div>`:'')+
   card(`🍯 Điểm thi đua tuần ${w.no}`,`<div class="stats"><div class="stat"><b class="num" style="color:var(--star)">${w.pts}</b><span>điểm tuần này</span></div><div class="stat"><b class="num">${w.rank}<small style="font-size:14px">/${w.n}</small></b><span>xếp hạng tuần</span></div><div class="stat"><b class="num">${m.rank}<small style="font-size:14px">/${m.n}</small></b><span>xếp hạng tháng ${m.m}</span></div></div>
    <div class="small" style="margin-top:12px">Điểm tích luỹ để đổi quà: <b style="color:var(--star)">${P.balance}</b></div>`)+
   card('📅 Học kì này',`<div class="stats"><div class="stat"><b class="num" style="color:var(--star)">${h.k}</b><span>lần được khen</span></div><div class="stat"><b class="num" style="color:var(--bad)">${h.n}</b><span>lần nhắc nhở</span></div><div class="stat"><b class="num">${h.P+h.K}</b><span>buổi nghỉ${h.K?` (${h.K} không phép)`:''}</span></div></div>`)+
@@ -203,7 +266,8 @@ function vCC(){const h=P.hk;const pct=h.days?Math.max(0,100-(h.P+h.K)/h.days*100
   card('Các buổi con nghỉ học',P.abs.length?P.abs.map(a=>`<div class="entry"><span style="flex:1">${fdw(a.d)}</span><span class="pill ${a.v==='K'?'p-bad':'p-warn'}">${a.v==='K'?'Không phép':'Có phép'}</span></div>`).join(''):'<div class="small" style="color:var(--ok)">Con đi học đầy đủ. 👏</div>')+
   (P.vs?card('🧼 Vệ sinh cá nhân',`${P.vsDays?`<div class="small muted" style="margin-bottom:6px">Thầy đã kiểm tra ${P.vsDays} buổi trong học kì · con cần nhắc ${P.vs.length} lần</div>`:''}${P.vs.length?P.vs.map(x=>`<div class="entry"><span class="d">${fds(x.d)}</span><span style="flex:1">${esc(x.t.join(', '))}</span></div>`).join(''):'<div class="small" style="color:var(--ok)">Con luôn sạch sẽ, gọn gàng. 👏</div>'}`):'')}
 function vHoc(){const ps=Object.keys(PER).filter(p=>P.ev[p]);if(!PERSEL||!P.ev[PERSEL])PERSEL=ps[ps.length-1]||'';
-  let h='';
+  let h=vNgayMai();
+  if(P.weeks&&P.weeks.length)h+=card('📈 Điểm thi đua của con từng tuần',barSvg(P.weeks.map(x=>({l:'T'+x.no,v:x.pts}))));
   if(P.notes.length||P.prog.length)h+=card('📝 Nhận xét và tiến bộ',[...P.prog.map(x=>({...x,pr:1})),...P.notes].sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<div class="entry"><span class="d">${fds(x.d)}</span><span style="flex:1">${x.pr?'🌱 ':''}${esc(x.t)}</span></div>`).join(''));
   if(P.rw.length){const last=P.rw[P.rw.length-1],nm=P.rwNorm||[0,0];h+=card('📖 Đọc – viết',`<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="num">${last.r??'–'}</b><span>tiếng/phút (mức ${nm[0]})</span></div><div class="stat"><b class="num">${last.w??'–'}</b><span>chữ/15 phút (mức ${nm[1]})</span></div></div>
     <table style="margin-top:10px"><tr><th>Ngày đo</th><th>Đọc</th><th>Viết</th></tr>${P.rw.slice().reverse().map(x=>`<tr><td>${fds(x.d)}</td><td class="num">${x.r??'–'}</td><td class="num">${x.w??'–'}</td></tr>`).join('')}</table>`)}
@@ -214,14 +278,32 @@ function vHoc(){const ps=Object.keys(PER).filter(p=>P.ev[p]);if(!PERSEL||!P.ev[P
   h+=card('Năng lực và phẩm chất',`<table>${[...Object.entries(NL).map(([k,n])=>[n,(e.nl||{})[k]]),...Object.entries(PC).map(([k,n])=>[n,(e.pc||{})[k]])].filter(x=>x[1]).map(([n,v])=>`<tr><td>${n}</td><td class="r lv-${v}">${LVN[v]}</td></tr>`).join('')}</table>`);
   if(e.cm)h+=card('Nhận xét của thầy',esc(e.cm));
   return h}
-function vTB(){return vTodo()+card('📢 Thông báo của lớp',P.notices.length?P.notices.map(n=>`<div class="entry"><span class="d">${fds(n.d)}</span><span style="flex:1">${esc(n.t)}</span></div>`).join(''):'<div class="small muted">Chưa có thông báo.</div>')+
+function vTB(){return vTodo()+vXin()+card('📢 Thông báo của lớp',P.notices.length?P.notices.map(n=>`<div class="entry"><span class="d">${fds(n.d)}</span><span style="flex:1">${esc(n.t)}</span></div>`).join(''):'<div class="small muted">Chưa có thông báo.</div>')+
   card('Liên hệ',`<div class="small">GVCN: <b>${esc(P.teacher)}</b> · ${esc(P.school)}</div><div class="tiny muted" style="margin-top:6px">Thầy nhập ở lớp xong, khoảng 1–2 phút sau thông tin hiện ở đây. Mã của con chỉ mở được thông tin của con, phụ huynh giữ kín mã.</div>`)+installBox()}
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();TAB=g.dataset.go;render();return}
   const p=e.target.closest('[data-per]');if(p){PERSEL=p.dataset.per;render();return}
+  const Q=e.target.closest('[data-qz],[data-qzx],[data-op],[data-tf],[data-or],[data-orx],[data-qchk],[data-qnext],[data-kq],[data-xin]');
+  if(Q){const ds=Q.dataset;
+    if(ds.xin){sendMsg(ds.xin,xinText());return}
+    if(ds.qz){const b=btList().find(x=>x.id===ds.qz);if(b){QZ={b,i:0,ok:[],cur:null,chk:false,used:[]};TAB='lt';render()}return}
+    if(ds.qzx){QZ=null;render();return}
+    if(ds.kq){const b=QZ.b,s=QZ.ok.filter(Boolean).length;sendMsg(ds.kq,`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${b.qs.length}`);return}
+    const q=QZ&&QZ.b.qs[QZ.i];if(!q)return;
+    if(ds.qnext){QZ.i++;QZ.cur=null;QZ.chk=false;QZ.used=[];if(QZ.i>=QZ.b.qs.length)kqSave(QZ.b.id,{s:QZ.ok.filter(Boolean).length,n:QZ.b.qs.length,at:todayS()});render();return}
+    if(QZ.chk)return;
+    if(ds.op!=null){const i=+ds.op;if(q.t==='mc')QZ.cur=i;else{const c=QZ.cur||[];QZ.cur=c.includes(i)?c.filter(x=>x!==i):[...c,i]}render(true);return}
+    if(ds.tf!=null){QZ.cur=ds.tf==='true';render(true);return}
+    if(ds.or!=null){const i=+ds.or;if(QZ.used.includes(i))return;QZ.used.push(i);QZ.cur=[...(QZ.cur||[]),q.items[i]];render(true);return}
+    if(ds.orx){QZ.cur=null;QZ.used=[];render(true);return}
+    if(ds.qchk){if(q.t==='fill')QZ.cur=(document.getElementById('qF')||{}).value||'';
+      const x=QZ.cur,empty=x==null||x===''||(Array.isArray(x)&&(!x.length||(q.t==='match'&&x.some(v=>v===''||v==null)))||(q.t==='match'&&x.length<q.l.length))||(q.t==='order'&&x.length<q.items.length);
+      if(empty){toast('Con trả lời hết câu này đã nhé');return}
+      QZ.ok[QZ.i]=qRight(q,x);QZ.chk=true;render(true);return}}
   const k=e.target.closest('[data-kid]');if(k){await openCode(saved[+k.dataset.kid].code);return}
   if(e.target.id==='inst'&&installEvt){installEvt.prompt();installEvt=null}});
+document.addEventListener('change',e=>{const m=e.target.closest('[data-mt]');if(m&&QZ){const q=QZ.b.qs[QZ.i],c=QZ.cur||Array(q.l.length).fill('');c[+m.dataset.mt]=m.value;QZ.cur=c}});
 document.getElementById('btnRe').onclick=()=>refresh(true);
 document.getElementById('btnOut').onclick=()=>{try{localStorage.removeItem('lop4a-ph-cur')}catch(e){}P=null;vLogin()};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!P)vLogin()});
