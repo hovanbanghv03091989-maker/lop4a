@@ -217,21 +217,25 @@ const QT={mc:'Chọn đáp án đúng',multi:'Chọn tất cả đáp án đúng
 function vLt(){if(QZ)return vQuiz();const L=btList(),t=todayS();
   return card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, máy tự chấm điểm; phụ huynh bấm “Gửi kết quả cho thầy”.</div>
    ${L.length?L.map(b=>{const k=kqOf(b.id),soon=b.d>t;return `<div class="entry"><span style="flex:1"><b>${b.loai==='tuan'?'🗓️ ':'📝 '}${esc(b.title)}</b><br><span class="tiny muted">${b.qs.length} câu${soon?' · làm từ '+fdw(b.d):''}</span></span>${k?`<span class="pill p-star">${(k.s/k.n*10).toFixed(1).replace('.0','')} điểm</span>`:''}<button class="btn sm2 ${k?'':'pri'}" data-qz="${b.id}">${k?'Làm lại':'Làm bài'}</button></div>`}).join(''):'<div class="small muted">Thầy chưa ra bài luyện tập.</div>'}`)}
+// làm bài: chưa nộp thì không báo đúng/sai, không hiện đáp án; nộp xong mới chấm và cho xem lại
 function vQuiz(){const b=QZ.b,n=b.qs.length;
-  if(QZ.i>=n){const s=QZ.ok.filter(Boolean).length,d=(s/n*10).toFixed(1).replace('.0',''),msg=`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${n}`,ph=P.tphone;
+  if(QZ.done){const s=QZ.ok.filter(Boolean).length,d=(s/n*10).toFixed(1).replace('.0',''),msg=`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${n}`,ph=P.tphone;
     return card('🎉 Kết quả',`<div style="text-align:center"><div style="font-size:56px">${s===n?'🏆':s/n>=.8?'🌟':s/n>=.5?'👍':'💪'}</div><div style="font-size:40px;font-weight:800;color:var(--star)">${d} điểm</div><div class="small">Đúng ${s}/${n} câu · ${esc(b.title)}</div><div class="small" style="margin-top:6px">${s===n?'Tuyệt vời! Con làm đúng hết.':s/n>=.8?'Giỏi lắm! Con cố gắng thêm chút nữa nhé.':s/n>=.5?'Khá tốt! Con xem lại các câu sai nhé.':'Con đọc lại bài và làm lại nhé, cố lên!'}</div></div>
      <div class="xb" style="margin-top:12px">${ph?`<button class="btn pri" data-kq="sms">📤 Gửi kết quả cho thầy</button><button class="btn" data-kq="zalo">💬 Gửi qua Zalo</button>`:''}<button class="btn" data-kq="chep">📋 Chép kết quả</button></div><div class="tiny muted" style="margin-top:6px">Tin nhắn: ${esc(msg)}</div>
      <div class="small b" style="margin-top:12px">Xem lại bài</div>${b.qs.map((q,i)=>`<div class="entry"><span>${QZ.ok[i]?'✅':'❌'}</span><span style="flex:1"><b>Câu ${i+1}.</b> ${esc(q.q)}<br><span class="tiny" style="color:var(--ok)">Đáp án: ${esc(qAns(q))}</span></span></div>`).join('')}
      <div class="xb" style="margin-top:10px"><button class="btn" data-qzx="1">‹ Về danh sách bài</button></div>`)}
-  const q=b.qs[QZ.i],x=QZ.cur,done=QZ.chk;let body='';
+  const q=b.qs[QZ.i],x=QZ.ans[QZ.i],done=false;QZ.cur=x;QZ.used=QZ.usedA[QZ.i]||[];let body='';
   if(q.t==='mc'||q.t==='multi')body=`<div class="opts">${q.o.map((o,i)=>{const on=q.t==='mc'?x===i:(x||[]).includes(i),cls=done?(q.t==='mc'?(i===q.a?'ok':on?'bad':''):(q.a.includes(i)?'ok':on?'bad':'')):on?'on':'';return `<button class="op ${cls}" data-op="${i}">${esc(o)}</button>`}).join('')}</div>`;
   else if(q.t==='tf')body=`<div class="opts two">${[[true,'✔️ Đúng'],[false,'✖️ Sai']].map(([v,l])=>`<button class="op ${done?(v===q.a?'ok':x===v?'bad':''):x===v?'on':''}" data-tf="${v}">${l}</button>`).join('')}</div>`;
   else if(q.t==='fill')body=`<input class="code" style="font-size:22px;letter-spacing:.02em;text-transform:none" id="qF" value="${esc(x||'')}" ${done?'disabled':''} inputmode="${/^\d+$/.test(q.a)?'numeric':'text'}" placeholder="Nhập câu trả lời">`;
   else if(q.t==='match')body=q.l.map((l,i)=>`<div class="mrow"><b>${esc(l)}</b><select data-mt="${i}" ${done?'disabled':''}><option value="">— chọn —</option>${q.r.map((r,j)=>`<option value="${j}" ${x&&+x[i]===j&&x[i]!==''?'selected':''}>${esc(r)}</option>`).join('')}</select>${done?(+((x||[])[i])===q.a[i]?' ✅':' ❌'):''}</div>`).join('');
   else if(q.t==='order'){const sel=x||[];body=`<div class="ordr">${sel.map(w=>`<span class="pill p-pri" style="font-size:15px">${esc(w)}</span>`).join(' ')||'<span class="small muted">Chạm vào các ô bên dưới theo thứ tự</span>'}</div><div class="opts">${q.items.map((w,i)=>`<button class="op ${(QZ.used||[]).includes(i)?'used':''}" data-or="${i}" ${done?'disabled':''}>${esc(w)}</button>`).join('')}</div>${done?'':'<button class="btn sm2" data-orx="1" style="margin-top:6px">↺ Làm lại câu này</button>'}`}
-  return card(`✏️ Câu ${QZ.i+1}/${n}`,`<div class="bar" style="margin:0 0 10px"><i style="width:${QZ.i/n*100}%"></i></div><div class="tiny muted">${QT[q.t]}</div><div style="font-size:18px;font-weight:700;margin:4px 0 12px">${esc(q.q)}</div>${body}
-   ${done?`<div class="banner ${QZ.ok[QZ.i]?'info':'warn'}" style="margin-top:12px">${QZ.ok[QZ.i]?'✅ Đúng rồi! Giỏi quá!':'❌ Chưa đúng. Đáp án: <b>'+esc(qAns(q))+'</b>'}</div><button class="btn pri block" data-qnext="1">${QZ.i+1<n?'Câu tiếp ▶':'Xem điểm 🎉'}</button>`:`<button class="btn pri block" data-qchk="1" style="margin-top:12px">Trả lời</button>`}
-   <div class="xb" style="margin-top:8px"><button class="btn sm2" data-qzx="1">‹ Thoát</button></div>`,esc(QZ.b.title))}
+  const da=QZ.ans.filter(a=>a!=null&&a!==''&&!(Array.isArray(a)&&!a.length)).length,last=QZ.i+1>=n;
+  return card(`✏️ Câu ${QZ.i+1}/${n}`,`<div class="bar" style="margin:0 0 10px"><i style="width:${da/n*100}%"></i></div><div class="tiny muted">${QT[q.t]} · đã làm ${da}/${n} câu</div><div style="font-size:18px;font-weight:700;margin:4px 0 12px">${esc(q.q)}</div>${body}
+   <div class="xb" style="margin-top:12px">${QZ.i?'<button class="btn" data-qprev="1">◀ Câu trước</button>':''}${last?'':'<button class="btn pri" data-qnext="1" style="flex:1">Câu tiếp ▶</button>'}</div>
+   ${last||da===n?`<button class="btn pri block" data-qsub="1" style="margin-top:10px;background:var(--ok);border-color:var(--ok)">${QZ.sure?'Bấm lần nữa để nộp bài':'📤 Nộp bài'}</button>${da<n?`<div class="tiny" style="color:var(--bad);margin-top:4px">Con còn ${n-da} câu chưa làm.</div>`:''}`:''}
+   <div class="tiny muted" style="margin-top:8px">Làm xong tất cả các câu rồi bấm “Nộp bài”, máy mới chấm điểm và cho xem đáp án.</div>
+   <div class="xb" style="margin-top:8px"><button class="btn sm2" data-qzx="1">‹ Thoát (chưa nộp)</button></div>`,esc(QZ.b.title))}
 const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const isBday=()=>P.dob&&P.dob.slice(5)===todayS().slice(5);
 // cùng bảng cảm xúc với app của thầy
@@ -284,26 +288,27 @@ function vTB(){return vTodo()+vXin()+card('📢 Thông báo của lớp',P.notic
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();TAB=g.dataset.go;render();return}
   const p=e.target.closest('[data-per]');if(p){PERSEL=p.dataset.per;render();return}
-  const Q=e.target.closest('[data-qz],[data-qzx],[data-op],[data-tf],[data-or],[data-orx],[data-qchk],[data-qnext],[data-kq],[data-xin]');
+  const Q=e.target.closest('[data-qz],[data-qzx],[data-op],[data-tf],[data-or],[data-orx],[data-qnext],[data-qprev],[data-qsub],[data-kq],[data-xin]');
   if(Q){const ds=Q.dataset;
     if(ds.xin){sendMsg(ds.xin,xinText());return}
-    if(ds.qz){const b=btList().find(x=>x.id===ds.qz);if(b){QZ={b,i:0,ok:[],cur:null,chk:false,used:[]};TAB='lt';render()}return}
+    if(ds.qz){const b=btList().find(x=>x.id===ds.qz);if(b){QZ={b,i:0,ok:[],ans:[],usedA:[],done:false,sure:false};TAB='lt';render()}return}
     if(ds.qzx){QZ=null;render();return}
     if(ds.kq){const b=QZ.b,s=QZ.ok.filter(Boolean).length;sendMsg(ds.kq,`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${b.qs.length}`);return}
     const q=QZ&&QZ.b.qs[QZ.i];if(!q)return;
-    if(ds.qnext){QZ.i++;QZ.cur=null;QZ.chk=false;QZ.used=[];if(QZ.i>=QZ.b.qs.length)kqSave(QZ.b.id,{s:QZ.ok.filter(Boolean).length,n:QZ.b.qs.length,at:todayS()});render();return}
-    if(QZ.chk)return;
-    if(ds.op!=null){const i=+ds.op;if(q.t==='mc')QZ.cur=i;else{const c=QZ.cur||[];QZ.cur=c.includes(i)?c.filter(x=>x!==i):[...c,i]}render(true);return}
-    if(ds.tf!=null){QZ.cur=ds.tf==='true';render(true);return}
-    if(ds.or!=null){const i=+ds.or;if(QZ.used.includes(i))return;QZ.used.push(i);QZ.cur=[...(QZ.cur||[]),q.items[i]];render(true);return}
-    if(ds.orx){QZ.cur=null;QZ.used=[];render(true);return}
-    if(ds.qchk){if(q.t==='fill')QZ.cur=(document.getElementById('qF')||{}).value||'';
-      const x=QZ.cur,empty=x==null||x===''||(Array.isArray(x)&&(!x.length||(q.t==='match'&&x.some(v=>v===''||v==null)))||(q.t==='match'&&x.length<q.l.length))||(q.t==='order'&&x.length<q.items.length);
-      if(empty){toast('Con trả lời hết câu này đã nhé');return}
-      QZ.ok[QZ.i]=qRight(q,x);QZ.chk=true;render(true);return}}
+    if(QZ.done)return;
+    const keepFill=()=>{if(q.t==='fill'){const el=document.getElementById('qF');if(el)QZ.ans[QZ.i]=el.value}};
+    if(ds.qnext){keepFill();QZ.i++;QZ.sure=false;render();return}
+    if(ds.qprev){keepFill();QZ.i--;QZ.sure=false;render();return}
+    if(ds.qsub){keepFill();if(!QZ.sure){QZ.sure=true;render(true);return}
+      QZ.ok=QZ.b.qs.map((qq,i)=>qRight(qq,QZ.ans[i]));QZ.done=true;kqSave(QZ.b.id,{s:QZ.ok.filter(Boolean).length,n:QZ.b.qs.length,at:todayS()});render();return}
+    if(ds.op!=null){const i=+ds.op;if(q.t==='mc')QZ.ans[QZ.i]=i;else{const c=QZ.ans[QZ.i]||[];QZ.ans[QZ.i]=c.includes(i)?c.filter(x=>x!==i):[...c,i]}render(true);return}
+    if(ds.tf!=null){QZ.ans[QZ.i]=ds.tf==='true';render(true);return}
+    if(ds.or!=null){const i=+ds.or,u=QZ.usedA[QZ.i]=QZ.usedA[QZ.i]||[];if(u.includes(i))return;u.push(i);QZ.ans[QZ.i]=[...(QZ.ans[QZ.i]||[]),q.items[i]];render(true);return}
+    if(ds.orx){QZ.ans[QZ.i]=null;QZ.usedA[QZ.i]=[];render(true);return}}
   const k=e.target.closest('[data-kid]');if(k){await openCode(saved[+k.dataset.kid].code);return}
   if(e.target.id==='inst'&&installEvt){installEvt.prompt();installEvt=null}});
-document.addEventListener('change',e=>{const m=e.target.closest('[data-mt]');if(m&&QZ){const q=QZ.b.qs[QZ.i],c=QZ.cur||Array(q.l.length).fill('');c[+m.dataset.mt]=m.value;QZ.cur=c}});
+document.addEventListener('change',e=>{const m=e.target.closest('[data-mt]');if(m&&QZ&&!QZ.done){const q=QZ.b.qs[QZ.i],c=QZ.ans[QZ.i]||Array(q.l.length).fill('');c[+m.dataset.mt]=m.value;QZ.ans[QZ.i]=c}});
+document.addEventListener('input',e=>{if(e.target.id==='qF'&&QZ&&!QZ.done)QZ.ans[QZ.i]=e.target.value});
 document.getElementById('btnRe').onclick=()=>refresh(true);
 document.getElementById('btnOut').onclick=()=>{try{localStorage.removeItem('lop4a-ph-cur')}catch(e){}P=null;vLogin()};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!P)vLogin()});
