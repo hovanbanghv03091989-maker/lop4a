@@ -234,17 +234,25 @@ function fillOk(x,a){const y=String(x??'').split('=').pop().trim(),A=String(a).t
   return nrm(y).replace(/[“”"]/g,'')===nrm(A)}
 // hiện phân số dạng chồng (tử trên, mẫu dưới) trong đề, phương án, đáp án
 const frac=s=>esc(s).replace(/(\d+)\/(\d+)/g,'<span class="fr"><span>$1</span><span>$2</span></span>');
+const ansText=(q,x)=>x==null||x===''||(Array.isArray(x)&&!x.length)?'(chưa làm)':q.t==='mc'?q.o[x]:q.t==='multi'?x.map(i=>q.o[i]).join('; '):q.t==='tf'?(x?'Đúng':'Sai'):q.t==='match'?q.l.map((l,i)=>l+' → '+(x[i]!==''&&x[i]!=null?q.r[x[i]]:'?')).join('; '):Array.isArray(x)?x.join(' '):String(x);
 function qAns(q){return q.t==='mc'?q.o[q.a]:q.t==='multi'?q.a.map(i=>q.o[i]).join('; '):q.t==='tf'?(q.a?'Đúng':'Sai'):q.t==='fill'?q.a:q.t==='match'?q.l.map((x,i)=>x+' → '+q.r[q.a[i]]).join('; '):q.a.join(' ')}
 const QT={mc:'Chọn đáp án đúng',multi:'Chọn tất cả đáp án đúng',tf:'Đúng hay sai?',fill:'Điền câu trả lời',match:'Nối cho đúng',order:'Chạm lần lượt để sắp xếp'};
+// kết quả của con qua các ngày: số bài đã làm, điểm trung bình, từng bài kèm điểm, xem lại bài
+function vKetQua(){const A=(kqAll()[CODE])||{},B=btList(),rows=Object.entries(A).map(([id,k])=>{const b=B.find(x=>x.id===id);return {id,k,b,d:k.d||(b&&b.d)||k.at,t:k.t||(b&&b.title)||'Bài luyện tập'}}).sort((x,y)=>String(y.d).localeCompare(String(x.d)));
+  if(!rows.length)return '';const tb=rows.reduce((p,r)=>p+r.k.s/r.k.n*10,0)/rows.length,f=x=>x.toFixed(1).replace('.0','').replace('.',','),toan=rows.filter(r=>(r.k.mon||(r.b&&r.b.mon))==='toan'),tv=rows.filter(r=>(r.k.mon||(r.b&&r.b.mon))==='tv'),avg=L=>L.length?f(L.reduce((p,r)=>p+r.k.s/r.k.n*10,0)/L.length):'–';
+  return card('📊 Kết quả của con',`<div class="stats"><div class="stat"><b class="num">${rows.length}</b><span>bài đã làm</span></div><div class="stat"><b class="num" style="color:var(--star)">${f(tb)}</b><span>điểm trung bình</span></div><div class="stat"><b class="num">${rows.filter(r=>r.k.s===r.k.n).length}</b><span>lần 10 điểm</span></div></div>
+   <div class="small muted" style="margin:8px 0">Toán: <b>${avg(toan)}</b> · Tiếng Việt: <b>${avg(tv)}</b></div>
+   ${rows.length>1?barSvg(rows.slice(0,12).reverse().map(r=>({l:String(r.d).slice(8,10)+'/'+String(r.d).slice(5,7),v:+(r.k.s/r.k.n*10).toFixed(1)})),'#1E5AA8'):''}
+   ${rows.map(r=>{const sc=r.k.s/r.k.n*10;return `<div class="entry"><span class="d">${String(r.d).length>=10?fds(String(r.d).slice(0,10)):''}</span><span style="flex:1">${esc(r.t)}<br><span class="tiny ${r.k.sent?'':'muted'}">${r.k.sent?'✅ đã gửi thầy':'⏳ chưa gửi được, app sẽ tự gửi lại'}</span></span><span class="pill ${sc>=8?'p-ok':sc>=5?'p-pri':'p-bad'}">${f(sc)} điểm</span>${r.b&&r.k.ans?`<button class="btn sm2" data-qxem="${r.id}">Xem lại</button>`:''}</div>`}).join('')}`)}
 function vLt(){if(QZ)return vQuiz();const L=btList(),t=todayS();
-  return card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, bấm “Nộp bài”: máy tự chấm điểm và tự gửi kết quả về cho thầy.</div>
+  return vKetQua()+card('✏️ Bài luyện tập của con',`<div class="small muted" style="margin-bottom:6px">Thầy ra bài Toán, Tiếng Việt mỗi ngày học và bài cuối tuần. Con làm xong, bấm “Nộp bài”: máy tự chấm điểm và tự gửi kết quả về cho thầy.</div>
    ${L.length?L.map(b=>{const k=kqOf(b.id),soon=b.d>t;return `<div class="entry"><span style="flex:1"><b>${b.loai==='tuan'?'🗓️ ':'📝 '}${esc(b.title)}</b><br><span class="tiny muted">${b.qs.length} câu${soon?' · làm từ '+fdw(b.d):''}</span></span>${k?`<span class="pill p-star">${(k.s/k.n*10).toFixed(1).replace('.0','')} điểm</span>`:''}<button class="btn sm2 ${k?'':'pri'}" data-qz="${b.id}">${k?'Làm lại':'Làm bài'}</button></div>`}).join(''):'<div class="small muted">Thầy chưa ra bài luyện tập.</div>'}`)}
 // làm bài: chưa nộp thì không báo đúng/sai, không hiện đáp án; nộp xong mới chấm và cho xem lại
 function vQuiz(){const b=QZ.b,n=b.qs.length;
   if(QZ.done){const s=QZ.ok.filter(Boolean).length,d=(s/n*10).toFixed(1).replace('.0',''),msg=`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${n}`,ph=P.tphone;
     return card('🎉 Kết quả',`<div style="text-align:center"><div style="font-size:56px">${s===n?'🏆':s/n>=.8?'🌟':s/n>=.5?'👍':'💪'}</div><div style="font-size:40px;font-weight:800;color:var(--star)">${d} điểm</div><div class="small">Đúng ${s}/${n} câu · ${esc(b.title)}</div><div class="small" style="margin-top:6px">${s===n?'Tuyệt vời! Con làm đúng hết.':s/n>=.8?'Giỏi lắm! Con cố gắng thêm chút nữa nhé.':s/n>=.5?'Khá tốt! Con xem lại các câu sai nhé.':'Con đọc lại bài và làm lại nhé, cố lên!'}</div></div>
      ${DATA&&DATA.kqUrl?`<div class="banner info" style="margin-top:12px">${(kqOf(b.id)||{}).sent?'✅ Kết quả đã tự động gửi về cho thầy.':'📤 Đang gửi kết quả về cho thầy… (mất mạng thì app tự gửi lại khi có mạng)'}</div>`:`<div class="xb" style="margin-top:12px">${ph?`<button class="btn pri" data-kq="sms">📤 Gửi kết quả cho thầy</button><button class="btn" data-kq="zalo">💬 Gửi qua Zalo</button>`:''}<button class="btn" data-kq="chep">📋 Chép kết quả</button></div><div class="tiny muted" style="margin-top:6px">Tin nhắn: ${esc(msg)}</div>`}
-     <div class="small b" style="margin-top:12px">Xem lại bài</div>${b.qs.map((q,i)=>`<div class="entry"><span>${QZ.ok[i]?'✅':'❌'}</span><span style="flex:1"><b>Câu ${i+1}.</b> ${frac(q.q)}<br><span class="tiny" style="color:var(--ok)">Đáp án: ${frac(qAns(q))}</span></span></div>`).join('')}
+     <div class="small b" style="margin-top:12px">Xem lại bài</div>${b.qs.map((q,i)=>`<div class="entry"><span>${QZ.ok[i]?'✅':'❌'}</span><span style="flex:1"><b>Câu ${i+1}.</b> ${frac(q.q)}<br><span class="tiny" style="color:var(--ok)">Đáp án: ${frac(qAns(q))}</span>${QZ.ok[i]?'':`<br><span class="tiny muted">Con đã trả lời: ${frac(ansText(q,QZ.ans[i]))}</span>`}</span></div>`).join('')}
      <div class="xb" style="margin-top:10px"><button class="btn" data-qzx="1">‹ Về danh sách bài</button></div>`)}
   const q=b.qs[QZ.i],x=QZ.ans[QZ.i],done=false;QZ.cur=x;QZ.used=QZ.usedA[QZ.i]||[];let body='';
   if(q.t==='mc'||q.t==='multi')body=`<div class="opts">${q.o.map((o,i)=>{const on=q.t==='mc'?x===i:(x||[]).includes(i),cls=done?(q.t==='mc'?(i===q.a?'ok':on?'bad':''):(q.a.includes(i)?'ok':on?'bad':'')):on?'on':'';return `<button class="op ${cls}" data-op="${i}">${frac(o)}</button>`}).join('')}</div>`;
@@ -313,10 +321,11 @@ function vTB(){return vTodo()+vXin()+card('📢 Thông báo của lớp',P.notic
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();TAB=g.dataset.go;render();return}
   const p=e.target.closest('[data-per]');if(p){PERSEL=p.dataset.per;render();return}
-  const Q=e.target.closest('[data-qz],[data-qzx],[data-op],[data-tf],[data-or],[data-orx],[data-qnext],[data-qprev],[data-qsub],[data-kq],[data-xin]');
+  const Q=e.target.closest('[data-qz],[data-qxem],[data-qzx],[data-op],[data-tf],[data-or],[data-orx],[data-qnext],[data-qprev],[data-qsub],[data-kq],[data-xin]');
   if(Q){const ds=Q.dataset;
     if(ds.xin){sendMsg(ds.xin,xinText());return}
     if(ds.qz){const b=btList().find(x=>x.id===ds.qz);if(b){QZ={b,i:0,ok:[],ans:[],usedA:[],done:false,sure:false};TAB='lt';render()}return}
+    if(ds.qxem){const b=btList().find(x=>x.id===ds.qxem),k=kqOf(ds.qxem);if(b&&k&&k.ans){QZ={b,i:b.qs.length,ans:k.ans,usedA:[],ok:b.qs.map((qq,i)=>qRight(qq,k.ans[i])),done:true,xem:true};TAB='lt';render()}else toast('Bài này không còn để xem lại');return}
     if(ds.qzx){QZ=null;render();return}
     if(ds.kq){const b=QZ.b,s=QZ.ok.filter(Boolean).length;sendMsg(ds.kq,`KQ#${b.id}#${String(P.name).normalize('NFC')}#${s}/${b.qs.length}`);return}
     const q=QZ&&QZ.b.qs[QZ.i];if(!q)return;
@@ -325,7 +334,7 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     if(ds.qnext){keepFill();QZ.i++;QZ.sure=false;render();return}
     if(ds.qprev){keepFill();QZ.i--;QZ.sure=false;render();return}
     if(ds.qsub){keepFill();if(!QZ.sure){QZ.sure=true;render(true);return}
-      QZ.ok=QZ.b.qs.map((qq,i)=>qRight(qq,QZ.ans[i]));QZ.done=true;kqSave(QZ.b.id,{s:QZ.ok.filter(Boolean).length,n:QZ.b.qs.length,at:todayS()});render();return}
+      QZ.ok=QZ.b.qs.map((qq,i)=>qRight(qq,QZ.ans[i]));QZ.done=true;kqSave(QZ.b.id,{s:QZ.ok.filter(Boolean).length,n:QZ.b.qs.length,at:todayS(),d:QZ.b.d,t:QZ.b.title,mon:QZ.b.mon,ans:QZ.ans});render();return}
     if(ds.op!=null){const i=+ds.op;if(q.t==='mc')QZ.ans[QZ.i]=i;else{const c=QZ.ans[QZ.i]||[];QZ.ans[QZ.i]=c.includes(i)?c.filter(x=>x!==i):[...c,i]}render(true);return}
     if(ds.tf!=null){QZ.ans[QZ.i]=ds.tf==='true';render(true);return}
     if(ds.or!=null){const i=+ds.or,u=QZ.usedA[QZ.i]=QZ.usedA[QZ.i]||[];if(u.includes(i))return;u.push(i);QZ.ans[QZ.i]=[...(QZ.ans[QZ.i]||[]),q.items[i]];render(true);return}
